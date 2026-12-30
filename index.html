@@ -69,7 +69,7 @@ function open_(html,save,label='Simpan'){
 function detail(x){
   const today=new Date().toLocaleDateString('sv');
   if(!pass) return open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
-  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p>`:''}`);
+  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p><p><b>Catatan diskusi pelaporan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note||'Belum ada catatan.')}</p>`:''}`);
   open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
   <label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="rep"><label>Tanggal dilaporkan<input type="date" id="dt" value="${esc(x.date||today)}"></label>
