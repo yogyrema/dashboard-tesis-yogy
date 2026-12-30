@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoring Thesis Mamminasata</title>
+<style>
+:root{--bg:#eef2ef;--card:#fff;--ink:#14303a;--line:#c8d5d0;--belum:#a9b7bd;--proses:#2a7fb8;--tertunda:#c2503f;--selesai:#d99a1e;--dilapor:#2f8a5b}
+*{box-sizing:border-box}body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+h1{margin:0 0 4px;font-size:26px}header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button{cursor:pointer}#sum{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}
+i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.wrap{overflow:auto;background:var(--card);border:1px solid var(--line)}table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:4px;text-align:center;min-width:42px;height:34px}
+th{font-size:11px;white-space:pre-line}.n{position:sticky;left:0;background:var(--card);text-align:left;min-width:220px;max-width:280px;z-index:1}
+.g td{text-align:left;font-weight:700;background:var(--bg)}.now{box-shadow:inset 2px 0 var(--ink),inset -2px 0 var(--ink)}
+.bar{width:100%;height:20px;border:0;border-radius:3px;padding:0}
+dialog{border:1px solid var(--line);border-radius:10px;width:min(440px,92vw);color:var(--ink)}
+dialog label{display:block;margin:12px 0}dialog :is(input,select,textarea){width:100%;margin-top:4px}
+</style></head><body>
+<header><div><h1>Monitoring thesis Mamminasata</h1><div id="info">Belum terhubung</div></div>
+<div><button id="ref">Muat ulang</button> <button id="cfg">Atur koneksi</button></div></header>
+<div id="sum"></div><div class="wrap"><table id="t"></table></div>
+<dialog id="d"><form method="dialog" id="f"></form></dialog>
+<script>
+const S={belum:'Belum dikerjakan',proses:'Sedang dikerjakan',selesai:'Selesai, belum dilaporkan',dilapor:'Selesai dan sudah dilaporkan',tertunda:'Tertunda'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let data;
+const get=k=>localStorage.getItem(k)||'';
+
+async function api(body){
+  const r=await fetch(get('url'),{method:'POST',body:JSON.stringify({...body,token:get('token')})});
+  const j=await r.json();
+  if(!j.ok) throw new Error(j.error);
+  data=j.data; render();
+}
+async function load(){
+  if(!get('url')) return settings();
+  try{await api({action:'read'})}catch(e){$('info').textContent='Gagal memuat: '+e.message}
+}
+function week(){
+  const days=Math.floor((Date.now()-new Date(2026,11,30))/864e5);
+  return days<0?-1:days<5?0:Math.floor((days-5)/7)+1;
+}
+function render(){
+  const w=week(),n=data.items.length;
+  const done=data.items.filter(x=>x.status==='dilapor'||x.status==='selesai').length;
+  $('info').textContent=`${done} dari ${n} pekerjaan selesai. Diperbarui ${new Date().toLocaleTimeString('id-ID')}`;
+  $('sum').innerHTML=Object.keys(S).map(k=>`<span><i style="background:var(--${k})"></i>${S[k]}: <b>${data.items.filter(x=>x.status===k).length}</b></span>`).join('');
+  let h='<tr><th class="n">Pekerjaan</th>'+data.weeks.map((t,i)=>`<th class="${i===w?'now':''}">${esc(t)}</th>`).join('')+'</tr>',g='';
+  data.items.forEach((x,i)=>{
+    if(x.group!==g){g=x.group;h+=`<tr class="g"><td colspan="${data.weeks.length+1}">${esc(g)}</td></tr>`}
+    const late=w>x.end&&!['selesai','dilapor'].includes(x.status);
+    h+=`<tr><td class="n"><button data-i="${i}" style="border:0;text-align:left">${esc(x.code)} ${esc(x.name)}${late?' <b style="color:var(--tertunda)">(lewat target)</b>':''}</button></td>`;
+    data.weeks.forEach((_,m)=>h+=`<td class="${m===w?'now':''}">${m>=x.start&&m<=x.end?`<button class="bar" data-i="${i}" style="background:var(--${x.status})" aria-label="${esc(x.code)}: ${S[x.status]}"></button>`:''}</td>`);
+    h+='</tr>';
+  });
+  $('t').innerHTML=h;
+}
+function open_(html,save){
+  $('f').innerHTML=html+'<p id="err" role="alert"></p><button value="x" formnovalidate>Tutup</button> <button value="ok">Simpan</button>';
+  $('f').onsubmit=async e=>{
+    if(e.submitter.value!=='ok') return;
+    e.preventDefault(); e.submitter.disabled=true;
+    try{await save();$('d').close()}
+    catch(x){$('err').textContent='Gagal menyimpan: '+x.message;e.submitter.disabled=false}
+  };
+  $('d').showModal();
+}
+function detail(x){
+  const today=new Date().toLocaleDateString('sv');
+  open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
+  <label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
+  <div id="rep"><label>Tanggal dilaporkan<input type="date" id="dt" value="${esc(x.date||today)}"></label>
+  <label>Catatan diskusi pelaporan<textarea id="nt" rows="5">${esc(x.note)}</textarea></label></div>`,
+  ()=>api({action:'update',code:x.code,status:$('st').value,date:$('dt').value,note:$('nt').value}));
+  const t=()=>{const on=$('st').value==='dilapor';$('rep').hidden=!on;$('dt').required=on};
+  $('st').onchange=t;t();
+}
+function settings(){
+  open_(`<h3>Hubungkan ke spreadsheet</h3>
+  <label>URL web app Apps Script<input id="u" type="url" required value="${esc(get('url'))}"></label>
+  <label>Token<input id="k" type="password" required value="${esc(get('token'))}"></label>`,
+  async()=>{localStorage.setItem('url',$('u').value.trim());localStorage.setItem('token',$('k').value);await api({action:'read'})});
+}
+$('t').onclick=e=>{const b=e.target.closest('[data-i]');if(b)detail(data.items[b.dataset.i])};
+$('cfg').onclick=settings;$('ref').onclick=load;
+setInterval(()=>{if(get('url')&&!$('d').open&&!document.hidden)load()},60000);
+load();
+</script></body></html>
