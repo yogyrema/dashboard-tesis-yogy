@@ -69,12 +69,13 @@ function open_(html,save,label='Simpan'){
 function detail(x){
   const today=new Date().toLocaleDateString('sv');
   if(!pass) return open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
-  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p><p><b>Catatan diskusi pelaporan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note||'Belum ada catatan.')}</p>`:''}`);
+  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p><p><b>Catatan diskusi pelaporan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note||'Belum ada catatan.')}</p><p><b>Target Kedepan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.target||'Belum ada target.')}</p>`:''}`);
   open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
   <label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="rep"><label>Tanggal dilaporkan<input type="date" id="dt" value="${esc(x.date||today)}"></label>
-  <label>Catatan diskusi pelaporan<textarea id="nt" rows="5">${esc(x.note)}</textarea></label></div>`,
-  ()=>api({action:'update',code:x.code,status:$('st').value,date:$('dt').value,note:$('nt').value}));
+  <label>Catatan diskusi pelaporan<textarea id="nt" rows="5">${esc(x.note)}</textarea></label>
+  <label>Target Kedepan<textarea id="tg" rows="4">${esc(x.target)}</textarea></label></div>`,
+  ()=>api({action:'update',code:x.code,status:$('st').value,date:$('dt').value,note:$('nt').value,target:$('tg').value}));
   const t=()=>{const on=$('st').value==='dilapor';$('rep').hidden=!on;$('dt').required=on};
   $('st').onchange=t;t();
 }
