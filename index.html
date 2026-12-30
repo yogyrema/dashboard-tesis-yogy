@@ -16,25 +16,25 @@ th{font-size:11px;white-space:pre-line}.n{position:sticky;left:0;background:var(
 dialog{border:1px solid var(--line);border-radius:10px;width:min(440px,92vw);color:var(--ink)}
 dialog label{display:block;margin:12px 0}dialog :is(input,select,textarea){width:100%;margin-top:4px}
 </style></head><body>
-<header><div><h1>Monitoring thesis Mamminasata</h1><div id="info">Belum terhubung</div></div>
-<div><button id="ref">Muat ulang</button> <button id="cfg">Atur koneksi</button></div></header>
+<header><div><h1>Monitoring thesis Mamminasata</h1><div id="info">Memuat data...</div></div>
+<div><button id="ref">Muat ulang</button> <button id="edit">Edit</button></div></header>
 <div id="sum"></div><div class="wrap"><table id="t"></table></div>
 <dialog id="d"><form method="dialog" id="f"></form></dialog>
 <script>
 const S={belum:'Belum dikerjakan',proses:'Sedang dikerjakan',selesai:'Selesai, belum dilaporkan',dilapor:'Selesai dan sudah dilaporkan',tertunda:'Tertunda'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let data;
-const get=k=>localStorage.getItem(k)||'';
+const URL_API='https://script.google.com/macros/s/AKfycbz-zHThabD0BvWuLjyvS9d4pVhI2soZbXQy7RgkoEBNdw6igj3rLZe8iDdu2vUSWY4/exec';
+let data,pass=sessionStorage.getItem('pass')||'';
+const mode=()=>$('edit').textContent=pass?'Keluar dari mode edit':'Edit';
 
-async function api(body){
-  const r=await fetch(get('url'),{method:'POST',body:JSON.stringify({...body,token:get('token')})});
+async function api(body,token=pass){
+  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify({...body,token})});
   const j=await r.json();
   if(!j.ok) throw new Error(j.error);
   data=j.data; render();
 }
 async function load(){
-  if(!get('url')) return settings();
   try{await api({action:'read'})}catch(e){$('info').textContent='Gagal memuat: '+e.message}
 }
 function week(){
@@ -56,18 +56,20 @@ function render(){
   });
   $('t').innerHTML=h;
 }
-function open_(html,save){
-  $('f').innerHTML=html+'<p id="err" role="alert"></p><button value="x" formnovalidate>Tutup</button> <button value="ok">Simpan</button>';
+function open_(html,save,label='Simpan'){
+  $('f').innerHTML=html+'<p id="err" role="alert"></p><button value="x" formnovalidate>Tutup</button>'+(save?` <button value="ok">${label}</button>`:'');
   $('f').onsubmit=async e=>{
     if(e.submitter.value!=='ok') return;
     e.preventDefault(); e.submitter.disabled=true;
     try{await save();$('d').close()}
-    catch(x){$('err').textContent='Gagal menyimpan: '+x.message;e.submitter.disabled=false}
+    catch(x){$('err').textContent='Gagal: '+x.message;e.submitter.disabled=false}
   };
   $('d').showModal();
 }
 function detail(x){
   const today=new Date().toLocaleDateString('sv');
+  if(!pass) return open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
+  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p>`:''}`);
   open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
   <label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
   <div id="rep"><label>Tanggal dilaporkan<input type="date" id="dt" value="${esc(x.date||today)}"></label>
@@ -76,14 +78,12 @@ function detail(x){
   const t=()=>{const on=$('st').value==='dilapor';$('rep').hidden=!on;$('dt').required=on};
   $('st').onchange=t;t();
 }
-function settings(){
-  open_(`<h3>Hubungkan ke spreadsheet</h3>
-  <label>URL web app Apps Script<input id="u" type="url" required value="${esc(get('url'))}"></label>
-  <label>Token<input id="k" type="password" required value="${esc(get('token'))}"></label>`,
-  async()=>{localStorage.setItem('url',$('u').value.trim());localStorage.setItem('token',$('k').value);await api({action:'read'})});
+function login(){
+  open_(`<h3>Masuk mode edit</h3><label>Password<input id="k" type="password" required autocomplete="current-password"></label>`,
+  async()=>{const p=$('k').value;await api({action:'read'},p);pass=p;sessionStorage.setItem('pass',p);mode()},'Masuk');
 }
 $('t').onclick=e=>{const b=e.target.closest('[data-i]');if(b)detail(data.items[b.dataset.i])};
-$('cfg').onclick=settings;$('ref').onclick=load;
-setInterval(()=>{if(get('url')&&!$('d').open&&!document.hidden)load()},60000);
-load();
+$('edit').onclick=()=>{if(!pass)return login();pass='';sessionStorage.removeItem('pass');mode();load()};$('ref').onclick=load;
+setInterval(()=>{if(!$('d').open&&!document.hidden)load()},60000);
+mode();load();
 </script></body></html>
