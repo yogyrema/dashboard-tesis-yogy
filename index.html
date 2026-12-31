@@ -75,33 +75,47 @@ const DOSEN=['Prof. Dr. Muhammad Dimyati, M.Sc.','Assoc. Prof. Dr.Eng. Masita Dw
 function box(b={}){
   const today=new Date().toLocaleDateString('sv'),other=!!b.dosen&&!DOSEN.includes(b.dosen);
   const el=document.createElement('div'); el.className='card';
-  el.innerHTML=`<label>Tanggal dilaporkan<input type="date" class="dt" required value="${esc(b.date||today)}"></label>
+  el.innerHTML=`<label><span class="tl">Tanggal dilaporkan</span><input type="date" class="dt" required value="${esc(b.date||today)}"></label>
   <label>Diskusi dengan<select class="ds" required><option value="">Pilih dosen</option>${DOSEN.map(n=>`<option ${n===b.dosen?'selected':''}>${esc(n)}</option>`).join('')}<option value="lain" ${other?'selected':''}>Dosen lain (ketik sendiri)</option></select></label>
   <label class="ol">Nama dosen<input class="ot" value="${other?esc(b.dosen):''}"></label>
   <div class="isi"><label>Catatan diskusi pelaporan<textarea class="nt" rows="5">${esc(b.note)}</textarea></label>
   <label>Target Kedepan<textarea class="tg" rows="4">${esc(b.target)}</textarea></label></div>
   <button type="button" class="del">Hapus box ini</button>`;
   const q=c=>el.querySelector(c);
-  const sync=()=>{const v=q('.ds').value;q('.ol').hidden=v!=='lain';q('.ot').required=v==='lain';q('.isi').hidden=!v};
-  q('.ds').onchange=sync; sync();
-  q('.del').onclick=()=>{if(confirm('Hapus bimbingan ini?'))el.remove()};
+  q('.ds').onchange=refresh;
+  q('.del').onclick=()=>{if(confirm('Hapus bimbingan ini?')){el.remove();if(!$('list').children.length)box();refresh()}};
   $('list').append(el);
 }
-const collect=()=>[...$('list').children].map(el=>{const v=c=>el.querySelector(c).value;
-  return {date:v('.dt'),dosen:v('.ds')==='lain'?v('.ot').trim():v('.ds'),note:v('.nt'),target:v('.tg')}});
+// wajib pilih dosen bila sudah dilaporkan; saat dikerjakan hanya bila dicentang
+const pakaiDosen=()=>$('st').value==='dilapor'||$('disc').checked;
+function refresh(){
+  const st=$('st').value,on=st==='dilapor'||st==='proses',d=pakaiDosen();
+  $('rep').hidden=$('rep').disabled=!on; $('opt').hidden=st!=='proses'; $('add').hidden=!d;
+  [...$('list').children].forEach((el,i)=>{
+    const q=c=>el.querySelector(c),v=q('.ds').value;
+    el.hidden=!d&&i>0;
+    q('.tl').textContent=st==='dilapor'?'Tanggal dilaporkan':'Tanggal';
+    q('.dt').required=!el.hidden;
+    q('.ds').parentElement.hidden=!d; q('.ds').required=d;
+    q('.ol').hidden=!d||v!=='lain'; q('.ot').required=d&&v==='lain';
+    q('.isi').hidden=d&&!v; q('.del').hidden=!d;
+  });
+}
+const collect=()=>[...$('list').children].slice(0,pakaiDosen()?undefined:1).map(el=>{const v=c=>el.querySelector(c).value;
+  return {date:v('.dt'),dosen:!pakaiDosen()?'':v('.ds')==='lain'?v('.ot').trim():v('.ds'),note:v('.nt'),target:v('.tg')}});
 function detail(x){
   const head=`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>`;
   const list=x.sessions||[];
   if(!pass){
-    open_(head+`<p>Status: <b>${S[x.status]}</b></p>`+(x.status==='dilapor'?`<div class="cards">${list.map(b=>`<div class="card"><p><b>${esc(b.dosen||'Dosen belum dicatat')}</b><br>${esc(b.date)}</p><p><b>Catatan diskusi</b><br>${esc(b.note||'Belum ada catatan.')}</p><p><b>Target Kedepan</b><br>${esc(b.target||'Belum ada target.')}</p></div>`).join('')}</div>`:''));
+    open_(head+`<p>Status: <b>${S[x.status]}</b></p>`+(['dilapor','proses'].includes(x.status)&&list.length?`<div class="cards">${list.map(b=>`<div class="card"><p><b>${esc(b.dosen||'Catatan progres')}</b><br>${esc(b.date)}</p><p><b>Catatan diskusi</b><br>${esc(b.note||'Belum ada catatan.')}</p><p><b>Target Kedepan</b><br>${esc(b.target||'Belum ada target.')}</p></div>`).join('')}</div>`:''));
   }else{
     open_(head+`<label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
-    <fieldset id="rep"><div class="cards" id="list"></div><button type="button" id="add">Tambah bimbingan</button></fieldset>`,
+    <fieldset id="rep"><label id="opt"><input type="checkbox" id="disc" style="width:auto;margin-right:8px">Diskusi dengan dosen pembimbing</label><div class="cards" id="list"></div><button type="button" id="add">Tambah bimbingan</button></fieldset>`,
     ()=>api({action:'update',code:x.code,status:$('st').value,sessions:collect()}));
     (list.length?list:[{}]).forEach(box);
-    $('add').onclick=()=>box();
-    const t=()=>{const off=$('st').value!=='dilapor';$('rep').hidden=off;$('rep').disabled=off};
-    $('st').onchange=t;t();
+    $('disc').checked=list.some(b=>b.dosen);
+    $('add').onclick=()=>{box();refresh()};
+    $('st').onchange=$('disc').onchange=refresh;refresh();
   }
   $('d').classList.add('wide');
 }
