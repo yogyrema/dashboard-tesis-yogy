@@ -22,6 +22,7 @@ dialog.wide{width:min(960px,96vw)}fieldset{border:0;padding:0;margin:0}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-wrap:anywhere}
 .panel h2{font-size:16px;margin:0 0 8px}.panel ul{margin:0;padding-left:18px;max-height:220px;overflow:auto}.panel li{margin:6px 0}
 .panel button{font-size:11px;padding:1px 6px;margin-left:4px}.warn{margin:12px 0 16px;background:#fdf1d7;border-color:var(--selesai)}
+dialog h3{margin:-4px 0 8px;padding:8px 0;cursor:move;user-select:none;touch-action:none;border-bottom:1px solid var(--line)}
 dialog label{display:block;margin:12px 0}[hidden]{display:none!important}dialog :is(input,select,textarea){width:100%;margin-top:4px}
 </style></head><body>
 <header><div><h1>Monitoring Tesis Magister Ilmu Geografi Universitas Indonesia - Yogyrema Setyanto Putra</h1><div id="info">Memuat data...</div></div>
@@ -103,6 +104,7 @@ function open_(html,save,label='Simpan'){
     catch(x){$('err').textContent='Gagal: '+x.message;e.submitter.disabled=false}
   };
   $('d').classList.remove('wide');
+  $('d').style.translate='';pos={x:0,y:0};
   $('d').showModal();
 }
 const DOSEN=['Prof. Dr. Muhammad Dimyati, M.Sc.','Assoc. Prof. Dr.Eng. Masita Dwi Mandini Manessa, M.Eng.'];
@@ -157,6 +159,20 @@ function login(){
   open_(`<h3>Masuk mode edit</h3><label>Password<input id="k" type="password" required autocomplete="current-password"></label>`,
   async()=>{const p=$('k').value;await api({action:'read'},p);pass=p;sessionStorage.setItem('pass',p);mode()},'Masuk');
 }
+// geser popup dengan menahan judulnya; dibatasi agar judul tidak keluar layar
+let pos={x:0,y:0},drag=null;
+$('d').onpointerdown=e=>{
+  const h=e.target.closest('h3'); if(!h||e.button) return;
+  const r=h.getBoundingClientRect();
+  drag={px:e.clientX,py:e.clientY,x:pos.x,y:pos.y,r}; h.setPointerCapture(e.pointerId);
+};
+$('d').onpointermove=e=>{
+  if(!drag) return;
+  const {r}=drag,lim=(v,a,b)=>Math.min(Math.max(v,a),b);
+  pos={x:drag.x+lim(e.clientX-drag.px,60-r.right,innerWidth-60-r.left),y:drag.y+lim(e.clientY-drag.py,-r.top,innerHeight-40-r.top)};
+  $('d').style.translate=`${pos.x}px ${pos.y}px`;
+};
+$('d').onpointerup=$('d').onpointercancel=()=>drag=null;
 $('dash').onclick=$('t').onclick=e=>{const b=e.target.closest('[data-i]');if(b)detail(data.items[b.dataset.i])};
 $('edit').onclick=()=>{if(!pass)return login();pass='';sessionStorage.removeItem('pass');mode();load()};$('ref').onclick=load;
 setInterval(()=>{if(!$('d').open&&!document.hidden)load()},60000);
