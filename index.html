@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Monitoring Thesis Mamminasata</title>
+<title>Monitoring Tesis Magister Ilmu Geografi Universitas Indonesia - Yogyrema Setyanto Putra</title>
 <style>
 :root{--bg:#eef2ef;--card:#fff;--ink:#14303a;--line:#c8d5d0;--belum:#a9b7bd;--proses:#2a7fb8;--tertunda:#c2503f;--selesai:#d99a1e;--dilapor:#2f8a5b}
 *{box-sizing:border-box}body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
@@ -18,11 +18,18 @@ dialog.wide{width:min(960px,96vw)}fieldset{border:0;padding:0;margin:0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin:12px 0}
 .card{border:1px solid var(--line);border-radius:8px;padding:0 12px 12px;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .card label{white-space:normal}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-wrap:anywhere}
+.panel h2{font-size:16px;margin:0 0 8px}.panel ul{margin:0;padding-left:18px;max-height:220px;overflow:auto}.panel li{margin:6px 0}
+.panel button{font-size:11px;padding:1px 6px;margin-left:4px}.warn{margin:12px 0 16px;background:#fdf1d7;border-color:var(--selesai)}
 dialog label{display:block;margin:12px 0}[hidden]{display:none!important}dialog :is(input,select,textarea){width:100%;margin-top:4px}
 </style></head><body>
-<header><div><h1>Monitoring thesis Mamminasata</h1><div id="info">Memuat data...</div></div>
+<header><div><h1>Monitoring Tesis Magister Ilmu Geografi Universitas Indonesia - Yogyrema Setyanto Putra</h1><div id="info">Memuat data...</div></div>
 <div><button id="ref">Muat ulang</button> <button id="edit">Edit</button></div></header>
-<div id="sum"></div><div class="wrap"><table id="t"></table></div>
+<div id="sum"></div>
+<section id="dash"><div class="duo"><div class="panel"><h2>Sedang dikerjakan</h2><ul id="now"></ul></div>
+<div class="panel"><h2>Target ke depan</h2><ul id="next"></ul></div></div>
+<div class="panel warn"><h2>Selesai, belum dilaporkan</h2><ul id="todo"></ul></div></section><div class="wrap"><table id="t"></table></div>
 <dialog id="d"><form method="dialog" id="f"></form></dialog>
 <script>
 const S={belum:'Belum dikerjakan',proses:'Sedang dikerjakan',selesai:'Selesai, belum dilaporkan',dilapor:'Selesai dan sudah dilaporkan',tertunda:'Tertunda'};
@@ -59,6 +66,33 @@ function render(){
     h+='</tr>';
   });
   $('t').innerHTML=h;
+  panels();
+}
+const tag=i=>`<button data-i="${i}">${esc(data.items[i].code)}</button>`;
+// tiap baris teks yang sama (walau beda tahap) ditulis sekali, dengan semua kode tahapnya
+function unik(pairs){
+  const m=new Map();
+  pairs.forEach(([text,i])=>String(text||'').split('\n').forEach(line=>{
+    const t=line.replace(/^\s*([-*•]|\d+[.)])\s+/,'').trim(),k=t.toLowerCase().replace(/\s+/g,' ').replace(/[.;,]+$/,'');
+    if(!k) return;
+    if(!m.has(k)) m.set(k,{t,ids:new Set()});
+    m.get(k).ids.add(i);
+  }));
+  return [...m.values()].map(v=>`<li>${esc(v.t)}${[...v.ids].map(tag).join('')}</li>`).join('');
+}
+function panels(){
+  const now=[],next=[];
+  data.items.forEach((x,i)=>{
+    const list=[...(x.sessions||[])].sort((a,b)=>String(b.date).localeCompare(a.date));
+    if(x.status==='proses'){
+      const notes=list.filter(b=>String(b.note||'').trim());
+      notes.length?notes.forEach(b=>now.push([b.note,i])):now.push([x.name,i]);
+    }
+    list.forEach(b=>next.push([b.target,i]));
+  });
+  $('now').innerHTML=unik(now)||'<li>Belum ada pekerjaan yang sedang dikerjakan.</li>';
+  $('next').innerHTML=unik(next)||'<li>Belum ada target yang diisi.</li>';
+  $('todo').innerHTML=data.items.map((x,i)=>x.status==='selesai'?`<li>${esc(x.name)}${tag(i)}</li>`:'').join('')||'<li>Tidak ada yang menunggu dilaporkan.</li>';
 }
 function open_(html,save,label='Simpan'){
   $('f').innerHTML=html+'<p id="err" role="alert"></p><button value="x" formnovalidate>Tutup</button>'+(save?` <button value="ok">${label}</button>`:'');
@@ -123,7 +157,7 @@ function login(){
   open_(`<h3>Masuk mode edit</h3><label>Password<input id="k" type="password" required autocomplete="current-password"></label>`,
   async()=>{const p=$('k').value;await api({action:'read'},p);pass=p;sessionStorage.setItem('pass',p);mode()},'Masuk');
 }
-$('t').onclick=e=>{const b=e.target.closest('[data-i]');if(b)detail(data.items[b.dataset.i])};
+$('dash').onclick=$('t').onclick=e=>{const b=e.target.closest('[data-i]');if(b)detail(data.items[b.dataset.i])};
 $('edit').onclick=()=>{if(!pass)return login();pass='';sessionStorage.removeItem('pass');mode();load()};$('ref').onclick=load;
 setInterval(()=>{if(!$('d').open&&!document.hidden)load()},60000);
 mode();load();
