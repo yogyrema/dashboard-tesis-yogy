@@ -14,6 +14,10 @@ th{font-size:11px;white-space:pre-line}.n{position:sticky;left:0;background:var(
 .g td{text-align:left;font-weight:700;background:var(--bg)}.now{box-shadow:inset 2px 0 var(--ink),inset -2px 0 var(--ink)}
 .bar{width:100%;height:20px;border:0;border-radius:3px;padding:0}
 dialog{border:1px solid var(--line);border-radius:10px;width:min(440px,92vw);color:var(--ink)}
+dialog.wide{width:min(960px,96vw)}fieldset{border:0;padding:0;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin:12px 0}
+.card{border:1px solid var(--line);border-radius:8px;padding:0 12px 12px;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card label{white-space:normal}
 dialog label{display:block;margin:12px 0}dialog :is(input,select,textarea){width:100%;margin-top:4px}
 </style></head><body>
 <header><div><h1>Monitoring thesis Mamminasata</h1><div id="info">Memuat data...</div></div>
@@ -64,20 +68,42 @@ function open_(html,save,label='Simpan'){
     try{await save();$('d').close()}
     catch(x){$('err').textContent='Gagal: '+x.message;e.submitter.disabled=false}
   };
+  $('d').classList.remove('wide');
   $('d').showModal();
 }
+const DOSEN=['Prof. Dr. Muhammad Dimyati, M.Sc.','Assoc. Prof. Dr.Eng. Masita Dwi Mandini Manessa, M.Eng.'];
+function box(b={}){
+  const today=new Date().toLocaleDateString('sv'),other=!!b.dosen&&!DOSEN.includes(b.dosen);
+  const el=document.createElement('div'); el.className='card';
+  el.innerHTML=`<label>Tanggal dilaporkan<input type="date" class="dt" required value="${esc(b.date||today)}"></label>
+  <label>Diskusi dengan<select class="ds" required><option value="">Pilih dosen</option>${DOSEN.map(n=>`<option ${n===b.dosen?'selected':''}>${esc(n)}</option>`).join('')}<option value="lain" ${other?'selected':''}>Dosen lain (ketik sendiri)</option></select></label>
+  <label class="ol">Nama dosen<input class="ot" value="${other?esc(b.dosen):''}"></label>
+  <div class="isi"><label>Catatan diskusi pelaporan<textarea class="nt" rows="5">${esc(b.note)}</textarea></label>
+  <label>Target Kedepan<textarea class="tg" rows="4">${esc(b.target)}</textarea></label></div>
+  <button type="button" class="del">Hapus box ini</button>`;
+  const q=c=>el.querySelector(c);
+  const sync=()=>{const v=q('.ds').value;q('.ol').hidden=v!=='lain';q('.ot').required=v==='lain';q('.isi').hidden=!v};
+  q('.ds').onchange=sync; sync();
+  q('.del').onclick=()=>{if(confirm('Hapus bimbingan ini?'))el.remove()};
+  $('list').append(el);
+}
+const collect=()=>[...$('list').children].map(el=>{const v=c=>el.querySelector(c).value;
+  return {date:v('.dt'),dosen:v('.ds')==='lain'?v('.ot').trim():v('.ds'),note:v('.nt'),target:v('.tg')}});
 function detail(x){
-  const today=new Date().toLocaleDateString('sv');
-  if(!pass) return open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
-  <p>Status: <b>${S[x.status]}</b></p>${x.status==='dilapor'?`<p>Dilaporkan: ${esc(x.date)}</p><p><b>Catatan diskusi pelaporan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note||'Belum ada catatan.')}</p><p><b>Target Kedepan</b></p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.target||'Belum ada target.')}</p>`:''}`);
-  open_(`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>
-  <label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
-  <div id="rep"><label>Tanggal dilaporkan<input type="date" id="dt" value="${esc(x.date||today)}"></label>
-  <label>Catatan diskusi pelaporan<textarea id="nt" rows="5">${esc(x.note)}</textarea></label>
-  <label>Target Kedepan<textarea id="tg" rows="4">${esc(x.target)}</textarea></label></div>`,
-  ()=>api({action:'update',code:x.code,status:$('st').value,date:$('dt').value,note:$('nt').value,target:$('tg').value}));
-  const t=()=>{const on=$('st').value==='dilapor';$('rep').hidden=!on;$('dt').required=on};
-  $('st').onchange=t;t();
+  const head=`<h3>${esc(x.code)} ${esc(x.name)}</h3><p>Minggu ${x.start} sampai ${x.end}. Bergantung pada: ${esc(x.dep)}</p>`;
+  const list=x.sessions||[];
+  if(!pass){
+    open_(head+`<p>Status: <b>${S[x.status]}</b></p>`+(x.status==='dilapor'?`<div class="cards">${list.map(b=>`<div class="card"><p><b>${esc(b.dosen||'Dosen belum dicatat')}</b><br>${esc(b.date)}</p><p><b>Catatan diskusi</b><br>${esc(b.note||'Belum ada catatan.')}</p><p><b>Target Kedepan</b><br>${esc(b.target||'Belum ada target.')}</p></div>`).join('')}</div>`:''));
+  }else{
+    open_(head+`<label>Status<select id="st">${Object.entries(S).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></label>
+    <fieldset id="rep"><div class="cards" id="list"></div><button type="button" id="add">Tambah bimbingan</button></fieldset>`,
+    ()=>api({action:'update',code:x.code,status:$('st').value,sessions:collect()}));
+    (list.length?list:[{}]).forEach(box);
+    $('add').onclick=()=>box();
+    const t=()=>{const off=$('st').value!=='dilapor';$('rep').hidden=off;$('rep').disabled=off};
+    $('st').onchange=t;t();
+  }
+  $('d').classList.add('wide');
 }
 function login(){
   open_(`<h3>Masuk mode edit</h3><label>Password<input id="k" type="password" required autocomplete="current-password"></label>`,
